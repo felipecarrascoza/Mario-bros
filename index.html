@@ -1295,27 +1295,31 @@ function starPath(cx, cy, R1, R2, rot){
   for(let i=0;i<10;i++){ const a = rot-Math.PI/2+i*Math.PI/5, r = i%2 ? R2 : R1; ctx.lineTo(cx+Math.cos(a)*r, cy+Math.sin(a)*r); }
   ctx.closePath();
 }
+// Estrela em pixel art (15x15, cada pixel = 2px), com cores que piscam como no original
+const STAR_PIX = [
+  '.......K.......',
+  '......KYK......',
+  '......KLK......',
+  '.....KLYYK.....',
+  'KKKKKYYYYYKKKKK',
+  'KLLYYYYYYYYYYYK',
+  '.KLYYYEYEYYYYK.',
+  '..KYYYEYEYYYK..',
+  '...KYYYYYYYK...',
+  '...KYYYYYDDK...',
+  '..KYYYKKKYDDK..',
+  '..KYYK...KDDK..',
+  '.KYYK.....KDDK.',
+  '.KYK.......KDK.',
+  '.KK.........KK.'];
+const STAR_COLS = [['#fcd800','#fffbb0','#f08400'],['#f08400','#fcd800','#a03800'],['#fffbb0','#ffffff','#fcd800'],['#fcd800','#fffbb0','#f08400']];
 function drawStar(x, y){
-  const cx = x+14, cy = y+15, wob = Math.sin(frame/6)*.12;
-  ctx.save(); ctx.lineJoin = 'round';
-  // brilho
-  const gl = ctx.createRadialGradient(cx,cy,4,cx,cy,24); gl.addColorStop(0,'rgba(255,240,120,.55)'); gl.addColorStop(1,'rgba(255,240,120,0)');
-  ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(cx,cy,24,0,7); ctx.fill();
-  // contorno
-  ctx.fillStyle = '#5a2a00'; starPath(cx,cy,16,7.6,wob); ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#5a2a00'; ctx.stroke();
-  // corpo com degradê
-  const g = ctx.createLinearGradient(cx,cy-14,cx,cy+14);
-  const hot = Math.floor(frame/6)%2;
-  g.addColorStop(0, hot ? '#fffbb0' : '#fff070'); g.addColorStop(.55, '#ffc800'); g.addColorStop(1, '#f08400');
-  ctx.fillStyle = g; starPath(cx,cy,13.5,6.4,wob); ctx.fill();
-  // reflexo
-  ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(cx-3,cy-8,2.2,4,-.5,0,7); ctx.fill();
-  // olhos
-  ctx.fillStyle = '#2a1000'; ctx.beginPath(); ctx.ellipse(cx-3.4,cy+1,1.9,3.4,0,0,7); ctx.ellipse(cx+3.4,cy+1,1.9,3.4,0,0,7); ctx.fill();
-  ctx.fillStyle = '#fff'; ctx.fillRect(cx-4.2,cy-1.4,1.2,1.4); ctx.fillRect(cx+2.6,cy-1.4,1.2,1.4);
-  // brilhinhos
-  ctx.fillStyle = '#fff'; const s = 2+2*Math.abs(Math.sin(frame/7)); sparkle(cx+15,cy-12,s); sparkle(cx-16,cy+10,4-s/2);
-  ctx.restore();
+  const c = STAR_COLS[Math.floor(frame/4)%4], bob = Math.floor(frame/10)%2 ? 0 : -1;
+  const col = {K:'#3a1800', Y:c[0], L:c[1], D:c[2], E:'#3a1800'};
+  for(let r=0;r<15;r++) for(let q=0;q<15;q++){
+    const ch = STAR_PIX[r][q]; if(ch==='.') continue;
+    ctx.fillStyle = col[ch]; ctx.fillRect(x-1+q*2, y+r*2+bob, 2, 2);
+  }
 }
 function drawItem(m){
   const x = Math.round(m.x-cam), y = Math.round(m.y);
