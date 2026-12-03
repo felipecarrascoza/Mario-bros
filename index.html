@@ -1363,16 +1363,23 @@ function drawBoss(b){
   ctx.restore();
 }
 // peixe Cheep-Cheep (14x10, cada pixel = 2px) e lula Blooper (12x16); desenhados olhando para a esquerda
-const CHEEP_ART = [
-  '....KKKKK...KK',
-  '..KKRRRRRKKKRK',
-  '.KRRRRRRRRKRRK',
-  'KRRWWRRRRRRRRK',
-  'KRWBWRRDDRRRK.',
-  'KRRRRRRDDRRRRK',
-  '.KRRRRRRRRKRRK',
-  '..KKDDDDDKKKRK',
-  '....KKKKK...KK'];
+const CHEEP_ART = [   // 17x16, olhando para a direita
+  '.......KKKKK.....',
+  '.....KKWWWWK.....',
+  '....KWWDDDDRKK...',
+  '...KDDDRRRWWRWK..',
+  '...KDRRRRWWWWWWK.',
+  '.LLLDRRRRWWKWKWK.',
+  'LLWWLDRRRWWKWKWK.',
+  'LWWWWLRRRWWWWWWK.',
+  '.LLLLLRRRRWWRWK..',
+  '.KWRRRRRRRRKYYYK.',
+  'KWRRRRRRRRKYYKK..',
+  'KWRRRRRRWKYYKK...',
+  'KWGRRRWWWKYYKK...',
+  'KGGKRWWWWWKYYYK..',
+  '.KK.KKWWWWWKKK...',
+  '......KKKKKK.....'];
 const BLOOPER_ART = [
   ['....WWWW....','..WWWWWWWW..','.WWWWWWWWWW.','.WWWWWWWWWW.','WWWWWWWWWWWW','WWKKWWWWKKWW','WWKKWWWWKKWW','WWWWWWWWWWWW','.WWWWWWWWWW.','.SWWWWWWWWS.','..SSWWWWSS..','..W.WW.WW.W.','.W..W..W..W.','.W.W....W.W.','W..W....W..W'],
   ['....WWWW....','..WWWWWWWW..','.WWWWWWWWWW.','.WWWWWWWWWW.','WWWWWWWWWWWW','WWKKWWWWKKWW','WWKKWWWWKKWW','.WWWWWWWWWW.','..WWWWWWWW..','..SWWWWWWS..','...SWWWWS...','...WWWWWW...','...W.WW.W...','...W.WW.W...','...W.WW.W...']];
@@ -1383,9 +1390,9 @@ function drawPix(art, col, x, y, flip, w){
   }
 }
 function drawCheep(e, x, y){
-  const c = e.red ? {K:'#3a0800',R:'#e03020',D:'#a01810',W:'#ffffff',B:'#000'} : {K:'#0a3a10',R:'#3cc43c',D:'#1f8a2a',W:'#ffffff',B:'#000'};
-  const art = CHEEP_ART.slice(); if(Math.floor(e.t/8)%2) art[1] = '..KKRRRRRKKKKK';
-  drawPix(art, c, x, y, e.dir>0, 14);
+  const c = e.red ? {K:'#000',R:'#f80000',D:'#c00000',W:'#fff',L:'#d0d0d0',G:'#808080',Y:'#f8c000'}
+                  : {K:'#000',R:'#38c038',D:'#1a8a24',W:'#fff',L:'#d0d0d0',G:'#808080',Y:'#f8c000'};
+  drawPix(CHEEP_ART, c, x-3, y-4, e.dir<0, 17);
 }
 function drawBlooper(e, x, y){
   const open = (e.t%75) >= 22;
