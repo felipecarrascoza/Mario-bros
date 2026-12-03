@@ -53,6 +53,7 @@ const SND = {
   die: ()=>[523,494,466,440,415,392].forEach((f,i)=>beep(f,f*.97,.12,'square',.05,i*.12)),
   win: ()=>[523,659,784,1047,784,1047].forEach((f,i)=>beep(f,f,.16,'square',.05,i*.15)),
   pipe: ()=>beep(400,100,.35,'triangle',.08),
+  swim: ()=>beep(420,760,.13,'sine',.07),
 };
 
 
@@ -96,7 +97,7 @@ function musicStart(name){
   Music.timer = setInterval(musicTick, 90); musicTick();
 }
 function musicSync(){ // escolhe a trilha conforme o estado e o tema da área
-  const want = (state==='play' || state==='warp') ? (theme==='castle' ? 'castle' : theme==='under' ? 'under' : 'over') : null;
+  const want = (state==='play' || state==='warp') ? (theme==='castle' ? 'castle' : (theme==='under' || theme==='water') ? 'under' : 'over') : null;
   if(!ac || !Music.on){ if(Music.cur) musicStop(); return; }
   if(want !== Music.cur){ if(want) musicStart(want); else musicStop(); }
 }
@@ -161,12 +162,12 @@ function readInput(){
 
 /* ---------- Fases ---------- */
 // Ficam em LEVELS: cada fase tem um nome e uma função que monta as áreas ('main' e, opcionalmente, 'under').
-let COLS = 212, POLE = -1, isUnder = false, theme = 'over', lifts = [], A = {}, notice = null;
+let COLS = 212, POLE = -1, isUnder = false, water = false, theme = 'over', lifts = [], A = {}, notice = null;
 let fireBars = [], podoboos = [], boss = null, bossFire = [], axeT = 0, vines = [], springT = 0;
 let grid, enemies, items, parts, bumps, coinHits, player, fireballs = [];
 const store = {};
 let area = 'main';
-const SOLID = 'GgBS?MTLCUub[]{}()-_knrwsV';
+const SOLID = 'GgBS?MTLCUub[]{}()-_knrwsVeQq';
 
 function solid(tx, ty){
   if(tx < 0 || tx >= COLS) return true;
@@ -194,6 +195,10 @@ function mk(type, cx, row=12){
 }
 function mkPara(cx, cyRow, red, ph){ // Koopa voador: bobbing vertical em torno da linha cyRow
   return {type:'para', x:cx*T-14, x0:cx*T-14, y:cyRow*T-18, y0:cyRow*T-18, w:28, h:28, vx:0, vy:0, dir:-1, dead:0, t:ph, ph, amp:2*T, red, shell:0, kick:0};
+}
+function mkSwim(type, cx, cy, red){ // peixe (cheep) ou lula (blooper) submersos; cy = linha do centro
+  const h = type==='blooper' ? 32 : 24;
+  return {type, x:cx*T-14, y:cy*T+T/2-h/2, y0:cy*T+T/2-h/2, w:28, h, vx:0, vy:0, dir:-1, dead:0, t:0, red:!!red, shell:0, kick:0};
 }
 function mkPir(col, topRow, t0=0){ // planta piranha dentro de um cano (col = coluna esquerda do cano)
   return {type:'piranha', x:col*T+18, y:topRow*T, base:topRow*T, w:28, h:0, vx:0, vy:0, dir:1, dead:0, t:t0, shell:0, kick:0};
@@ -412,19 +417,59 @@ function buildSky21(){ // céu das moedas (colunas = coluna global - 80)
   return {grid:g, enemies:[], items:[], cols:N, theme:'over', noHills:true, spawn:{x:5.5, feetRow:12},
     fallTo:{area:'main', x:163.5, feetRow:12}};
 }
+// Fase 2-2 (submersa), transcrita do mapa: a parte da água usa as colunas do mapa; linhas do mapa - 21 = linhas do jogo
+function buildWater22(){
+  const N = 224, g = emptyGrid(N), t = gridTools(g,N);
+  const pits = [[77,82],[153,163],[183,191]];
+  for(let x=0;x<N;x++) if(!pits.some(([a,b]) => x>=a && x<=b)){ t.set(x,12,'e'); t.set(x,13,'e'); }
+  const col = (c, r0, r1, ch='e') => { for(let r=r0;r<=r1;r++) t.set(c,r,ch); };
+  const blk = (c0, c1, r0, r1, ch='e') => { for(let c=c0;c<=c1;c++) col(c,r0,r1,ch); };
+  // blocos soltos e estruturas
+  blk(21,23,7,7); blk(49,50,7,7); blk(96,98,3,3); blk(119,120,7,7); blk(134,135,6,6);
+  col(76,6,11); col(75,9,11); col(83,6,11); col(84,9,11);
+  blk(92,93,0,2); blk(92,93,9,11);
+  col(151,7,11); col(152,10,11);
+  col(153,0,2); blk(153,163,2,2);                      // teto em L sobre o abismo
+  col(165,7,11); col(164,9,11);
+  col(182,3,11); blk(182,184,3,3); col(192,3,11); blk(190,192,3,3);   // poço entre duas paredes
+  blk(201,206,3,3); blk(201,206,7,7); blk(210,214,3,3); blk(210,214,7,7);
+  [1,2,3,4,5].forEach((h,i) => col(216+i, 12-h, 11)); col(221,5,11); col(222,3,11); col(223,3,11);
+  // cano de saída (entra-se nadando por baixo)
+  for(const c0 of [220]){ for(let r=0;r<=2;r++){ t.set(c0,r,'{'); t.set(c0+1,r,'}'); } t.set(c0,3,'Q'); t.set(c0+1,3,'q'); }
+  // corais
+  [[13,9,11],[39,6,11],[49,5,6],[59,7,11],[97,1,2],[104,9,11],[119,3,6],[140,7,11],[172,10,11],[174,9,11],[202,1,2]].forEach(([c,a,b]) => col(c,a,b,'o'));
+  // moedas
+  [[17,18,11],[32,34,3],[42,44,11],[79,81,9],[118,120,10],[132,134,4],[156,156,9],[157,159,11],[160,160,9],[186,188,7],[186,188,11]].forEach(([a,b,r]) => t.row(a,b,r,'c'));
+  const en = [];
+  // Cheep-Cheeps verdes (lentos) e vermelhos (rápidos)
+  [[92.8,5],[89.2,8],[95.7,9],[111,4],[137.4,1],[160.2,6],[170.2,8],[192.3,1],[205.2,5],[153.9,9]].forEach(([c,r]) => en.push(mkSwim('cheep',c,r,false)));
+  [[114.4,1],[149.7,8],[175.7,4],[195.5,9],[214.3,1],[217.4,5]].forEach(([c,r]) => en.push(mkSwim('cheep',c,r,true)));
+  [[26,10],[54,8],[64.5,9],[97.7,6],[110.6,1],[118.6,8],[123.5,10]].forEach(([c,r]) => en.push(mkSwim('blooper',c,r)));
+  return {grid:g, enemies:en, items:[], cols:N, theme:'water', noHills:true,
+    upPipes:[{col:220, y:4*T, to:{area:'exit', x:4, feetRow:8}}]};
+}
+function buildStart22(){
+  const a = buildStart12(); a.sidePipes = [{col:10, r0:10, r1:11, to:{area:'main', x:4.5}}]; return a;
+}
+function buildExit22(){
+  const N = 42, g = emptyGrid(N), t = gridTools(g,N);
+  t.ground(0,N-1); t.pipe(3,4); t.stairs(5,[1,2,3,4,5,6,7,8,8]); t.set(22,11,'Z');
+  return {grid:g, enemies:[], items:[], cols:N, theme:'over', flag:{col:22, castle:26}, castles:[26]};
+}
 const LEVELS = [
   {name:'1-1', start:'main',  checkpoint:{area:'main', col:96, x:98.5, feetRow:12}, build:()=>({main:buildMain(), under:buildUnder()})},
   {name:'1-2', start:'start', checkpoint:{area:'main', col:84, x:82.5, feetRow:12}, build:()=>({start:buildStart12(), main:buildMain12(), bonus:buildBonus12(), exit:buildExit12()})},
   {name:'1-3', start:'main',  checkpoint:{area:'main', col:92, x:94, feetRow:10}, build:()=>({main:buildMain13()})},
   {name:'1-4', start:'main',  checkpoint:{area:'main', col:70, x:72.5, feetRow:9}, build:()=>({main:buildMain14()})},
   {name:'2-1', start:'main',  checkpoint:{area:'main', col:112, x:113, feetRow:12}, build:()=>({main:buildMain21(), under:buildUnder21(), sky:buildSky21()})},
+  {name:'2-2', start:'start', checkpoint:{area:'main', col:112, x:113, feetRow:12}, build:()=>({start:buildStart22(), main:buildWater22(), exit:buildExit22()})},
 ];
 let levelIndex = 0;
 
 function loadArea(name){
   area = name;
   const a = store[name];
-  grid = a.grid; enemies = a.enemies; items = a.items; COLS = a.cols; theme = a.theme || 'over'; isUnder = theme==='under';
+  grid = a.grid; enemies = a.enemies; items = a.items; COLS = a.cols; theme = a.theme || 'over'; isUnder = theme==='under'; water = theme==='water';
   A = a; lifts = a.lifts || []; POLE = a.flag ? a.flag.col : -1;
   fireBars = a.fireBars || []; podoboos = a.podoboos || []; boss = a.boss || null; bossFire = [];
   vines = a.vines || (a.vines = []);
@@ -615,14 +660,15 @@ function updatePlayer(){
   else if(p.onGround) p.runTime = 0;
   if(dirIn!==0 && dirIn!==Math.sign(p.vx||dirIn)) p.runTime = 0; // virou de direção: recomeça devagar
   const ramp = Math.min(1, p.runTime/90);
-  const maxV = inp.run ? 4.6 : 2.9 + 1.7*ramp, acc = inp.run ? .3 : .2 + .08*ramp;
+  const maxV = water ? 2.2 : inp.run ? 4.6 : 2.9 + 1.7*ramp, acc = water ? .13 : inp.run ? .3 : .2 + .08*ramp;
   if(inp.left && !inp.right){ p.vx -= p.vx>0 ? .6 : acc; p.facing = -1; }
   else if(inp.right && !inp.left){ p.vx += p.vx<0 ? .6 : acc; p.facing = 1; }
-  else { p.vx *= p.onGround ? .82 : .985; if(Math.abs(p.vx)<.05) p.vx = 0; }
+  else { p.vx *= water ? .93 : p.onGround ? .82 : .985; if(Math.abs(p.vx)<.05) p.vx = 0; }
   p.vx = Math.max(-maxV, Math.min(maxV, p.vx));
   p.coyote = p.onGround ? 6 : p.coyote-1;
-  if(jumpBuf>0){ jumpBuf--; if(p.coyote>0){ p.vy = -(11.4 + 1.3*Math.max(0, Math.min(1, (Math.abs(p.vx)-2.9)/1.7))); p.onGround = false; p.coyote = 0; jumpBuf = 0; SND.jump(); } }
-  p.vy = Math.min(p.vy + (p.vy<0 ? (inp.jump ? .45 : .7) : .85), 13);
+  if(water){ if(jumpBuf>0){ jumpBuf = 0; p.vy = -4.6; p.onGround = false; p.swimT = 14; SND.swim(); } if(p.swimT>0) p.swimT--; if(p.y<=0 && p.vy<0) p.vy = 0; }
+  else if(jumpBuf>0){ jumpBuf--; if(p.coyote>0){ p.vy = -(11.4 + 1.3*Math.max(0, Math.min(1, (Math.abs(p.vx)-2.9)/1.7))); p.onGround = false; p.coyote = 0; jumpBuf = 0; SND.jump(); } }
+  p.vy = water ? Math.min(p.vy + .2, 1.7) : Math.min(p.vy + (p.vy<0 ? (inp.jump ? .45 : .7) : .85), 13);
   const prevBottom = p.y + p.h;
   move(p);
   if(p.headHit>=0) hitBlock(p.headHit, Math.round(p.y/T)-1);
@@ -649,6 +695,9 @@ function updatePlayer(){
   }
   if(inp.right && p.onGround) for(const s of A.sidePipes||[]){
     if(p.x+p.w >= s.col*T-3 && p.x+p.w <= (s.col+1)*T && p.y+p.h > s.r0*T && p.y < (s.r1+1)*T){ startWarp(s.to, false); return; }
+  }
+  for(const u of A.upPipes||[]){ // sai nadando para cima por dentro do cano
+    if(p.x >= u.col*T-4 && p.x+p.w <= (u.col+2)*T+4 && p.y <= u.y+2){ startWarp(u.to, false); return; }
   }
   // bandeira
   if(POLE>=0){
@@ -816,6 +865,20 @@ function updateEnemies(){
       }
       continue;
     }
+    if(e.type==='cheep'){
+      e.t++; e.x += e.dir*(e.red ? 1.5 : .8); e.y = e.y0 + Math.sin(e.t/(e.red ? 40 : 28)*Math.PI)*(e.red ? 6 : 14);
+      if(state==='play' && !p.dead && overlap(p,e)){ if(p.star>0){ e.dead = 30; stompScore(e); SND.stomp(); } else hurt(); }
+      continue;
+    }
+    if(e.type==='blooper'){
+      e.t++; const ph = e.t % 75, pc = p.x+p.w/2, ec = e.x+e.w/2;
+      if(ph===0) e.dir = pc < ec ? -1 : 1;
+      if(ph < 22){ e.vx = e.dir*2; e.vy = (p.y+p.h/2 < e.y+e.h/2 - 10) ? -2.1 : -.4; }   // impulso: sobe em direção ao jogador
+      else { e.vx = e.dir*.5; e.vy = (p.y+p.h/2 > e.y+e.h/2 + 30) ? 1.1 : .35; }          // afunda devagar
+      e.x += e.vx; e.y = Math.max(0, Math.min(12*T-e.h, e.y+e.vy));
+      if(state==='play' && !p.dead && overlap(p,e)){ if(p.star>0){ e.dead = 30; stompScore(e); SND.stomp(); } else hurt(); }
+      continue;
+    }
     if(e.type==='piranha'){
       e.t++; let ph = e.t % 160;
       if(ph===60 && !p.dead && Math.abs((p.x+p.w/2)-(e.x+e.w/2)) < T*1.8){ e.t--; ph = 59; } // não sobe se o jogador está perto
@@ -968,6 +1031,11 @@ const STAR_PALS = [['#e52521','#2038ec'],['#fcd800','#e52521'],['#00c000','#fcd8
 /* ---------- Desenho ---------- */
 const R = (x,y,w,h,c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h)); };
 function drawBackground(){
+  if(theme==='water'){ // fundo submerso: azul escuro com faixa de superfície e bolhas
+    R(0,0,W,H,'#2038ec'); R(0,0,W,6,'#5c94fc'); R(0,6,W,3,'#4868f4');
+    ctx.fillStyle = 'rgba(160,190,255,.55)';
+    for(let i=0;i<14;i++){ const bx = ((i*173+60 - cam*.35) % (W+40) + W+40) % (W+40) - 20, by = H - ((frame*.6 + i*61) % (H-20)); R(bx, by, 4, 4, 'rgba(160,190,255,.55)'); }
+    return; }
   if(theme==='under' || theme==='castle'){ R(0,0,W,H,'#000'); return; }
   R(0,0,W,H,'#5c94fc');
   const base = 12*T, off = Math.round(cam);
@@ -1064,6 +1132,20 @@ function drawTile(c, x, y, tx, ty){
       R(x,y,T,T,'#8c6c3c'); R(x,y,T,3,'#e8c888'); R(x,y,3,T,'#e8c888'); R(x,y+T-3,T,3,'#5c3c14'); R(x+T-3,y,3,T,'#5c3c14'); R(x+3,y+3,T-6,T-6,'#c8a060'); break;
     case 'u': R(x,y,T,T,'#0a4a58'); R(x+1,y+1,T-2,T-2,'#2a9aaa'); R(x+1,y+1,T-2,2,'#6adcea'); R(x+T/2-1,y+1,2,T-2,'#0a4a58'); R(x+1,y+T/2-1,T-2,2,'#0a4a58'); break;
     case 'Z': R(x,y,T,T,'#8c6c3c'); R(x+3,y+3,T-6,T-6,'#c8a060'); break;
+    case 'e': // bloco marinho
+      R(x,y,T,T,'#0a5a14'); R(x+1,y+1,T-2,T-2,'#1f9a2a');
+      ctx.fillStyle = '#0a5a14'; ctx.fillRect(x,y+15,T,2); ctx.fillRect(x+15,y,2,16); ctx.fillRect(x+7,y+17,2,15); ctx.fillRect(x+23,y+17,2,15);
+      ctx.fillStyle = '#58d854'; ctx.fillRect(x+2,y+2,12,2); ctx.fillRect(x+18,y+2,12,2); ctx.fillRect(x+2,y+19,4,2); ctx.fillRect(x+10,y+19,12,2); ctx.fillRect(x+26,y+19,4,2); break;
+    case 'o': { // coral (decoração)
+      const topC = !(grid[ty-1] && grid[ty-1][tx]==='o'), sw = Math.sin((frame+tx*9)/18)*2;
+      R(x+13,y,6,T,'#a02c98'); R(x+14,y,2,T,'#e87cd8');
+      if(topC){ R(x+11+sw,y+2,10,6,'#c03cb4'); R(x+13+sw,y,6,3,'#e87cd8'); }
+      else { R(x+7,y+(ty%2?6:18),6,4,'#c03cb4'); R(x+19,y+(ty%2?18:6),6,4,'#c03cb4'); }
+      break; }
+    case 'Q': R(x+2,y,T-2,T-6,'#000'); R(x+4,y,T-6,T-6,'#00a800'); R(x+7,y,6,T-6,'#80f080'); R(x+T-8,y,4,T-6,'#006800');
+      R(x,y+T-9,T,9,'#000'); R(x+2,y+T-7,T-2,5,'#00a800'); R(x+5,y+T-7,6,5,'#80f080'); break;
+    case 'q': R(x,y,T-2,T-6,'#000'); R(x,y,T-4,T-6,'#00a800'); R(x+3,y,6,T-6,'#80f080'); R(x+T-12,y,6,T-6,'#006800');
+      R(x,y+T-9,T,9,'#000'); R(x,y+T-7,T-2,5,'#00a800'); R(x+3,y+T-7,6,5,'#80f080'); R(x+T-10,y+T-7,6,5,'#006800'); break;
     case '[': R(x,y,T,T,'#000'); R(x+2,y+2,T-2,T-4,'#00a800'); R(x+5,y+2,6,T-4,'#80f080'); R(x+T-8,y+2,4,T-4,'#006800'); break;
     case ']': R(x,y,T,T,'#000'); R(x,y+2,T-2,T-4,'#00a800'); R(x+3,y+2,6,T-4,'#80f080'); R(x+T-10,y+2,6,T-4,'#006800'); break;
     case '{': R(x+2,y,T-2,T,'#000'); R(x+4,y,T-6,T,'#00a800'); R(x+7,y,6,T,'#80f080'); R(x+T-8,y,4,T,'#006800'); break;
@@ -1127,6 +1209,7 @@ function drawPlayer(){
   if(p.star>0) pal = STAR_PALS[Math.floor(frame/3)%4];
   let name = 'stand';
   if(state==='dead') name = 'dead';
+  else if(water && !p.onGround) name = p.swimT>0 ? 'jump' : 'walkA';
   else if(!p.onGround || state==='flag' || p.climb) name = 'jump';
   else if(Math.abs(p.vx)>.3 || state==='walk') name = Math.floor(p.walk/12)%2 ? 'walkB' : 'walkA';
   const big = p.big && name!=='dead';
@@ -1279,11 +1362,44 @@ function drawBoss(b){
   ctx.drawImage(bowserSprite(flash), -30, 0, 60, 64);
   ctx.restore();
 }
+// peixe Cheep-Cheep (14x10, cada pixel = 2px) e lula Blooper (12x16); desenhados olhando para a esquerda
+const CHEEP_ART = [
+  '....KKKKK...KK',
+  '..KKRRRRRKKKRK',
+  '.KRRRRRRRRKRRK',
+  'KRRWWRRRRRRRRK',
+  'KRWBWRRDDRRRK.',
+  'KRRRRRRDDRRRRK',
+  '.KRRRRRRRRKRRK',
+  '..KKDDDDDKKKRK',
+  '....KKKKK...KK'];
+const BLOOPER_ART = [
+  ['....WWWW....','..WWWWWWWW..','.WWWWWWWWWW.','.WWWWWWWWWW.','WWWWWWWWWWWW','WWKKWWWWKKWW','WWKKWWWWKKWW','WWWWWWWWWWWW','.WWWWWWWWWW.','.SWWWWWWWWS.','..SSWWWWSS..','..W.WW.WW.W.','.W..W..W..W.','.W.W....W.W.','W..W....W..W'],
+  ['....WWWW....','..WWWWWWWW..','.WWWWWWWWWW.','.WWWWWWWWWW.','WWWWWWWWWWWW','WWKKWWWWKKWW','WWKKWWWWKKWW','.WWWWWWWWWW.','..WWWWWWWW..','..SWWWWWWS..','...SWWWWS...','...WWWWWW...','...W.WW.W...','...W.WW.W...','...W.WW.W...']];
+function drawPix(art, col, x, y, flip, w){
+  for(let r=0;r<art.length;r++) for(let q=0;q<art[r].length;q++){
+    const ch = art[r][q]; if(ch==='.') continue;
+    ctx.fillStyle = col[ch]; ctx.fillRect(x + (flip ? (w-1-q)*2 : q*2), y+r*2, 2, 2);
+  }
+}
+function drawCheep(e, x, y){
+  const c = e.red ? {K:'#3a0800',R:'#e03020',D:'#a01810',W:'#ffffff',B:'#000'} : {K:'#0a3a10',R:'#3cc43c',D:'#1f8a2a',W:'#ffffff',B:'#000'};
+  const art = CHEEP_ART.slice(); if(Math.floor(e.t/8)%2) art[1] = '..KKRRRRRKKKKK';
+  drawPix(art, c, x, y, e.dir>0, 14);
+}
+function drawBlooper(e, x, y){
+  const open = (e.t%75) >= 22;
+  drawPix(BLOOPER_ART[open?0:1], {W:'#ffffff', S:'#a8b8ff', K:'#000'}, x+2, y, false, 12);
+}
 function drawEnemy(e){
   const x = Math.round(e.x-cam), y = Math.round(e.y);
   if(x < -40 || x > W+40) return;
   if(e.type==='para'){ if(e.dead){ drawShell({shell:1,red:e.red}, x, y+e.h-28); return; } drawWings(x,y-8); e.shell = 0; drawKoopa(e,x,y-8); return; }
   if(e.type==='hop'){ if(e.dead){ drawShell({shell:1}, x, y+e.h-28); return; } drawWings(x,y-8); e.shell = 0; drawKoopa(e,x,y-8); return; }
+  if(e.type==='cheep' || e.type==='blooper'){
+    const fall = e.dead ? (30-e.dead)*3 : 0;
+    if(e.type==='cheep') drawCheep(e, x, y+fall); else drawBlooper(e, x, y+fall);
+    return; }
   if(e.type==='piranha'){ if(!e.dead) drawPiranha(e,x,y); return; }
   if(e.dead){
     if(e.type==='koopa'){ drawShell({shell:1,red:e.red}, x, y+e.h-28); return; }
