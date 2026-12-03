@@ -197,7 +197,7 @@ function mkPara(cx, cyRow, red, ph){ // Koopa voador: bobbing vertical em torno 
   return {type:'para', x:cx*T-14, x0:cx*T-14, y:cyRow*T-18, y0:cyRow*T-18, w:28, h:28, vx:0, vy:0, dir:-1, dead:0, t:ph, ph, amp:2*T, red, shell:0, kick:0};
 }
 function mkSwim(type, cx, cy, red){ // peixe (cheep) ou lula (blooper) submersos; cy = linha do centro
-  const h = type==='blooper' ? 32 : 24;
+  const h = type==='blooper' ? 40 : 24;
   return {type, x:cx*T-14, y:cy*T+T/2-h/2, y0:cy*T+T/2-h/2, w:28, h, vx:0, vy:0, dir:-1, dead:0, t:0, red:!!red, shell:0, kick:0};
 }
 function mkPir(col, topRow, t0=0){ // planta piranha dentro de um cano (col = coluna esquerda do cano)
@@ -1380,9 +1380,57 @@ const CHEEP_ART = [   // 17x16, olhando para a direita
   'KGGKRWWWWWKYYYK..',
   '.KK.KKWWWWWKKK...',
   '......KKKKKK.....'];
-const BLOOPER_ART = [
-  ['....WWWW....','..WWWWWWWW..','.WWWWWWWWWW.','.WWWWWWWWWW.','WWWWWWWWWWWW','WWKKWWWWKKWW','WWKKWWWWKKWW','WWWWWWWWWWWW','.WWWWWWWWWW.','.SWWWWWWWWS.','..SSWWWWSS..','..W.WW.WW.W.','.W..W..W..W.','.W.W....W.W.','W..W....W..W'],
-  ['....WWWW....','..WWWWWWWW..','.WWWWWWWWWW.','.WWWWWWWWWW.','WWWWWWWWWWWW','WWKKWWWWKKWW','WWKKWWWWKKWW','.WWWWWWWWWW.','..WWWWWWWW..','..SWWWWWWS..','...SWWWWS...','...WWWWWW...','...W.WW.W...','...W.WW.W...','...W.WW.W...']];
+const BLOOPER_ART = [   // 16x24; [0] tentáculos abertos, [1] fechados
+  [
+  '......WGGW......',
+  '.....WGWWGW.....',
+  '....WGWWWWGW....',
+  '...WWGWWWWGWW...',
+  '..WWGWWWWWWGWW..',
+  '.WWWGWWWWWWGWWW.',
+  'WWWGWWWWWWWWGWWW',
+  '...GWWWWWWWWG...',
+  '...WWWWWWWWWW...',
+  '...WKKKKKKKKW...',
+  '...KWWKKKKWWK...',
+  '...WKKWKKWKKW...',
+  '...WKKWKKWKKW...',
+  '..WKWWKKKKWWKW..',
+  '..WWGGWWWWGGWW..',
+  '..GWWWWWWWWWWG..',
+  '..WW.WWWWWW.WW..',
+  '..GW.GW..WG.WG..',
+  '..WW.WW..WW.WW..',
+  '..GW.GW..WG.WG..',
+  '...W.WW..WW.W...',
+  '...W.GW..WG.W...',
+  '...W..W..W..W...',
+  '......W..W......'],
+  [
+  '......WGGW......',
+  '.....WGWWGW.....',
+  '....WGWWWWGW....',
+  '...WWGWWWWGWW...',
+  '..WWGWWWWWWGWW..',
+  '.WWWGWWWWWWGWWW.',
+  'WWWGWWWWWWWWGWWW',
+  '...GWWWWWWWWG...',
+  '...WWWWWWWWWW...',
+  '...WKKKKKKKKW...',
+  '...KWWKKKKWWK...',
+  '...WKKWKKWKKW...',
+  '...WKKWKKWKKW...',
+  '..WKWWKKKKWWKW..',
+  '..WWGGWWWWGGWW..',
+  '..GWWWWWWWWWWG..',
+  '....WWWWWWWW....',
+  '....GWWWWWWG....',
+  '....WWWGGWWW....',
+  '.....WW..WW.....',
+  '.....GW..WG.....',
+  '.....WW..WW.....',
+  '.....WW..WW.....',
+  '.....W....W.....']];
 function drawPix(art, col, x, y, flip, w){
   for(let r=0;r<art.length;r++) for(let q=0;q<art[r].length;q++){
     const ch = art[r][q]; if(ch==='.') continue;
@@ -1396,7 +1444,7 @@ function drawCheep(e, x, y){
 }
 function drawBlooper(e, x, y){
   const open = (e.t%75) >= 22;
-  drawPix(BLOOPER_ART[open?0:1], {W:'#ffffff', S:'#a8b8ff', K:'#000'}, x+2, y, false, 12);
+  drawPix(BLOOPER_ART[open?0:1], {W:'#ffffff', G:'#a8a8a8', K:'#000'}, x-2, y-4, false, 16);
 }
 function drawEnemy(e){
   const x = Math.round(e.x-cam), y = Math.round(e.y);
