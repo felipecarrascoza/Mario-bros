@@ -455,10 +455,12 @@ function resetLevel(keepCp = false){
   }
   setCam(); time = 400; timeTick = 0; flagY = 2*T; jumpBuf = 0; warp = null; notice = null;
 }
+function takePower(){ return {big:player.big, fire:player.fire}; }
+function givePower(c){ if(c && c.big){ player.big = true; player.fire = !!c.fire; player.h = 60; player.y -= 30; } } // mantém cogumelo/flor ao mudar de fase
 function newGame(){ score = 0; coinCount = 0; lives = 3; levelIndex = selLevel; resetLevel(); state = 'play'; }
 function advance(){
   if(state==='title'||state==='over') newGame();
-  else if(state==='win'){ if(levelIndex+1 < LEVELS.length){ levelIndex++; resetLevel(); state = 'play'; } else newGame(); }
+  else if(state==='win'){ if(levelIndex+1 < LEVELS.length){ const pw = takePower(); levelIndex++; resetLevel(); givePower(pw); state = 'play'; } else newGame(); }
 }
 resetLevel();
 
@@ -758,7 +760,7 @@ function updateWarp(){
   if(warp.t < 24 && warp.down) p.y += 1.2;
   if(warp.t === 24){
     const to = warp.to;
-    if(to.level!==undefined){ levelIndex = to.level; resetLevel(); warp = {t:24, to, down:false}; state = 'warp'; }
+    if(to.level!==undefined){ const pw = takePower(); levelIndex = to.level; resetLevel(); givePower(pw); warp = {t:24, to, down:false}; state = 'warp'; }
     else {
       saveArea(); loadArea(to.area);
       p.x = to.x*T - p.w/2; p.vx = 0; p.vy = 0; p.rideLift = null;
